@@ -59,6 +59,9 @@ type H struct {
 	root string
 	env  []string
 	date int64 // current commit timestamp, advanced by tick
+	// extra environment variables, added after (and so overriding) the
+	// defaults, including the dates.
+	extra []string
 }
 
 // newH creates a sandbox, skipping the test if git is not installed.
@@ -119,7 +122,7 @@ func (h *H) runIn(dir, tool string, stdin string, args ...string) result {
 	}
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = dir
-	cmd.Env = append(append([]string{}, h.env...), h.dateEnv()...)
+	cmd.Env = append(append(append([]string{}, h.env...), h.dateEnv()...), h.extra...)
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}
