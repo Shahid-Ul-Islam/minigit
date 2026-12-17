@@ -19,7 +19,9 @@ func TestInitIsValidForGit(t *testing.T) {
 		t.Fatalf("reinit: %q", out)
 	}
 	// Default branch follows init.defaultBranch from the global config.
-	os.WriteFile(h.path("home", ".gitconfig"), []byte("[init]\n\tdefaultBranch = trunk\n"), 0o644)
+	f, _ := os.OpenFile(h.path("home", ".gitconfig"), os.O_APPEND|os.O_WRONLY, 0o644)
+	f.WriteString("[init]\n\tdefaultBranch = trunk\n")
+	f.Close()
 	h.mg(h.root, "init", "-q", "d2")
 	if got := h.git(h.path("d2"), "symbolic-ref", "HEAD"); got != "refs/heads/trunk\n" {
 		t.Fatalf("HEAD = %q", got)

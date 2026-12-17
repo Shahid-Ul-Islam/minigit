@@ -79,6 +79,9 @@ func newH(t *testing.T) *H {
 	}
 	home := filepath.Join(root, "home")
 	os.MkdirAll(home, 0o755)
+	// Keep git from packing objects behind the tests' back: minigit v1
+	// reads only loose objects.
+	os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n"), 0o644)
 	h := &H{t: t, root: root, date: 1700000000}
 	h.env = []string{
 		"HOME=" + home,
