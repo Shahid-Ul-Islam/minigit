@@ -5,10 +5,10 @@ package quote
 
 import "strings"
 
-func needs(s string) bool {
+func needs(s string, space bool) bool {
 	for i := 0; i < len(s); i++ {
 		c := s[i]
-		if c < 0x20 || c == '"' || c == '\\' || c >= 0x7f {
+		if c < 0x20 || c == '"' || c == '\\' || c >= 0x7f || (space && c == ' ') {
 			return true
 		}
 	}
@@ -18,9 +18,22 @@ func needs(s string) bool {
 // C returns s unchanged if it needs no quoting, else a double-quoted
 // string with C escapes, exactly as git writes it.
 func C(s string) string {
-	if !needs(s) {
+	if !needs(s, false) {
 		return s
 	}
+	return quoteAll(s)
+}
+
+// CSpace is C, but a space also forces quoting, as in git status --short
+// and --porcelain output where " -> " separates rename sources.
+func CSpace(s string) string {
+	if !needs(s, true) {
+		return s
+	}
+	return quoteAll(s)
+}
+
+func quoteAll(s string) string {
 	var b strings.Builder
 	b.WriteByte('"')
 	for i := 0; i < len(s); i++ {

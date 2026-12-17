@@ -124,7 +124,10 @@ func Relative(prefix, p string) string {
 	up := ""
 	for {
 		if p == dir {
-			return "./"
+			if up == "" {
+				return "./"
+			}
+			return up
 		}
 		if strings.HasPrefix(p, dir+"/") {
 			return up + p[len(dir)+1:]

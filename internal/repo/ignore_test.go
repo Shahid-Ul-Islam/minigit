@@ -85,6 +85,8 @@ func TestRelative(t *testing.T) {
 		{"a/", "c", "../c"},
 		{"a/b/", "a/c/d", "../c/d"},
 		{"a/", "a", "./"},
+		{"a/b/", "a", "../"},
+		{"a/b/c/", "a", "../../"},
 	}
 	for _, c := range cases {
 		if got := Relative(c.prefix, c.p); got != c.want {

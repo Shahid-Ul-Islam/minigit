@@ -18,4 +18,7 @@ func TestC(t *testing.T) {
 			t.Errorf("C(%q) = %s, want %s", in, got, want)
 		}
 	}
+	if got := CSpace("with space"); got != `"with space"` {
+		t.Errorf("CSpace = %s", got)
+	}
 }
