@@ -44,7 +44,12 @@ func (r *Repo) WorkView(ix *index.Index) (*View, error) {
 		if e.Stage != 0 {
 			continue
 		}
-		fi, err := os.Lstat(r.Abs(e.Path))
+		fi, err := r.Lstat(e.Path)
+		if IsLoop(err) {
+			// git skips such paths; treat them as unchanged.
+			v.Entries[e.Path] = FlatEntry{Path: e.Path, Mode: e.Mode, ID: e.ID}
+			continue
+		}
 		if err != nil || fi.IsDir() || !(fi.Mode().IsRegular() || fi.Mode()&os.ModeSymlink != 0) {
 			continue // deleted in the work tree
 		}
@@ -61,6 +66,13 @@ func (r *Repo) WorkView(ix *index.Index) (*View, error) {
 		v.work[e.Path] = data
 	}
 	return v, nil
+}
+
+// FromDisk reports whether the view's entry for path was read from the
+// work tree, in which case git does not consider its object ID known.
+func (v *View) FromDisk(path string) bool {
+	_, ok := v.work[path]
+	return ok
 }
 
 // Content returns the content of a file in the view.

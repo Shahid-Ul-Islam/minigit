@@ -120,7 +120,7 @@ func (r *Repo) SwitchTrees(oldTree, newTree object.ID, force bool) error {
 			continue
 		}
 		// Unstaged path that the switch changes: the work tree must be clean.
-		fi, err := os.Lstat(r.Abs(p))
+		fi, err := r.Lstat(p)
 		switch {
 		case err == nil && fi.IsDir():
 			if mok {
@@ -240,10 +240,11 @@ func (r *Repo) checkoutFile(f FlatEntry) (*index.Entry, error) {
 	if err := r.prepareParents(f.Path); err != nil {
 		return nil, err
 	}
-	// Replace whatever is there: a file, a symlink or an empty directory.
+	// Replace whatever is there: a file, a symlink, or a directory that
+	// holds nothing but (possibly nested) empty directories.
 	if fi, err := os.Lstat(abs); err == nil {
 		if fi.IsDir() {
-			if err := os.Remove(abs); err != nil {
+			if err := removeEmptyTree(abs); err != nil {
 				return nil, fmt.Errorf("cannot replace directory %s with a file: %v", f.Path, err)
 			}
 		} else if err := os.Remove(abs); err != nil {
@@ -272,6 +273,23 @@ func (r *Repo) checkoutFile(f FlatEntry) (*index.Entry, error) {
 	e.SetStat(fi)
 	e.Mode = f.Mode.Normalize()
 	return e, nil
+}
+
+// removeEmptyTree removes dir if it contains only directories.
+func removeEmptyTree(dir string) error {
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() {
+			return fmt.Errorf("it contains %s", p)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return os.RemoveAll(dir)
 }
 
 // prepareParents creates the directories above p, removing files or

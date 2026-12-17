@@ -101,7 +101,7 @@ func (r *Repo) Add(specs []string, opt AddOptions) error {
 		var gone []string
 		for _, e := range ix.Entries {
 			if Matches(spec, e.Path) && !onDisk[e.Path] {
-				if fi, err := os.Lstat(r.Abs(e.Path)); err == nil && !fi.IsDir() {
+				if fi, err := r.Lstat(e.Path); err == nil && !fi.IsDir() {
 					continue // present but excluded (e.g. a different file type)
 				}
 				gone = append(gone, e.Path)
@@ -180,7 +180,7 @@ func (r *Repo) Rm(specs []string, opt RmOptions) error {
 			h, inHead := head[e.Path]
 			stagedDiff := !inHead || h.ID != e.ID || h.Mode != e.Mode
 			worktreeDiff := false
-			if fi, err := os.Lstat(r.Abs(e.Path)); err == nil && !fi.IsDir() {
+			if fi, err := r.Lstat(e.Path); err == nil && !fi.IsDir() {
 				clean, err := r.EntryClean(e, fi, sec, nsec)
 				if err != nil {
 					return err

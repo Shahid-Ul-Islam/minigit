@@ -1,6 +1,7 @@
 package repo
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 
 	"minigit/internal/index"
 	"minigit/internal/object"
@@ -141,6 +143,36 @@ func Relative(prefix, p string) string {
 	}
 }
 
+// Lstat stats the work tree entry for repository path p the way git sees
+// it: if any leading component is not a real directory (a file, or a
+// symlink even to a directory), the path does not exist. This also keeps
+// symlink loops and links out of the tree from being followed.
+//
+// As in git, the full path is examined first, so a symlink loop above it
+// yields an ELOOP error (see IsLoop) rather than "does not exist".
+func (r *Repo) Lstat(p string) (fs.FileInfo, error) {
+	if _, err := os.Lstat(r.Abs(p)); IsLoop(err) {
+		return nil, err
+	}
+	cur := r.WorkTree
+	parts := strings.Split(p, "/")
+	for _, c := range parts[:len(parts)-1] {
+		cur = filepath.Join(cur, c)
+		fi, err := os.Lstat(cur)
+		if err != nil {
+			return nil, &fs.PathError{Op: "lstat", Path: r.Abs(p), Err: fs.ErrNotExist}
+		}
+		if !fi.IsDir() {
+			return nil, &fs.PathError{Op: "lstat", Path: r.Abs(p), Err: fs.ErrNotExist}
+		}
+	}
+	return os.Lstat(r.Abs(p))
+}
+
+// IsLoop reports whether err is a symlink-loop error. git skips such
+// paths (with a warning) instead of reporting them as changed.
+func IsLoop(err error) bool { return errors.Is(err, syscall.ELOOP) }
+
 // WorkFile is a file found in the working tree.
 type WorkFile struct {
 	Path string
@@ -159,7 +191,7 @@ func isNestedRepo(dir string) bool {
 // nested repositories and ignored paths when ign is non-nil.
 func (r *Repo) WalkFiles(root string, ign *Ignorer) ([]WorkFile, error) {
 	var out []WorkFile
-	fi, err := os.Lstat(r.Abs(root))
+	fi, err := r.Lstat(root)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, nil

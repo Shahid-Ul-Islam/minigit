@@ -312,6 +312,7 @@ type statLine struct {
 	name             string
 	add, del         int
 	binary           bool
+	sameContent      bool
 	oldSize, newSize int
 }
 
@@ -330,7 +331,8 @@ func collectStats(r *repo.Repo, a, b *repo.View, changes []repo.Change) ([]statL
 				return nil, err
 			}
 		}
-		s := statLine{name: c.Path, oldSize: len(oldData), newSize: len(newData)}
+		s := statLine{name: c.Path, oldSize: len(oldData), newSize: len(newData),
+			sameContent: !c.Added() && !c.Deleted() && c.Old.ID == c.New.ID && !b.FromDisk(c.Path)}
 		if diff.IsBinary(oldData) || diff.IsBinary(newData) {
 			s.binary = true
 		} else {
@@ -388,6 +390,11 @@ func printStat(w io.Writer, r *repo.Repo, a, b *repo.View, changes []repo.Change
 		}
 	}
 	for _, s := range stats {
+		if s.binary && s.sameContent {
+			// Mode-only change: git prints no sizes.
+			fmt.Fprintf(w, " %-*s | %*s\n", width, quote.C(s.name), countWidth, "Bin")
+			continue
+		}
 		if s.binary {
 			fmt.Fprintf(w, " %-*s | %*s %d -> %d bytes\n", width, quote.C(s.name), countWidth, "Bin", s.oldSize, s.newSize)
 			continue

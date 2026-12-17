@@ -108,3 +108,43 @@ func TestStatusLongFormat(t *testing.T) {
 		t.Fatalf("clean status:\n%s", out)
 	}
 }
+
+// TestStatusFileReplacedByDirectory covers a case the random generator
+// found: when a tracked file "d" is replaced on disk by a directory "d/",
+// git reports only the deletion, not "?? d/", unless -uall is given.
+func TestStatusFileReplacedByDirectory(t *testing.T) {
+	h := newH(t)
+	g, m := h.pair()
+	dirs := []string{g, m}
+	same(t, dirs, "d", "file\n")
+	same(t, dirs, "keep", "k\n")
+	h.both(g, m, "add", ".")
+	h.both(g, m, "commit", "-q", "-m", "base")
+	for _, d := range dirs {
+		os.Remove(filepath.Join(d, "d"))
+		writeFile(t, d, "d/inside/f", "now a directory\n")
+	}
+	h.sameStatus(g, m, "file replaced by directory")
+}
+
+// TestStatusThroughSymlinkedParents covers cases the random generator
+// found: a tracked path whose parent directory was replaced by a symlink
+// (to a real directory, or to itself).
+func TestStatusThroughSymlinkedParents(t *testing.T) {
+	h := newH(t)
+	g, m := h.pair()
+	dirs := []string{g, m}
+	same(t, dirs, "real/f", "f\n")
+	same(t, dirs, "linked/f", "f\n")
+	same(t, dirs, "loop/f", "f\n")
+	h.both(g, m, "add", ".")
+	h.both(g, m, "commit", "-q", "-m", "base")
+	for _, d := range dirs {
+		os.RemoveAll(filepath.Join(d, "linked"))
+		os.Symlink("real", filepath.Join(d, "linked")) // linked/f still resolves
+		os.RemoveAll(filepath.Join(d, "loop"))
+		os.Symlink("loop", filepath.Join(d, "loop")) // loop/f fails with ELOOP
+	}
+	h.sameStatus(g, m, "symlinked parents")
+	eq(t, "diff --name-status", h.git(g, "diff", "--name-status"), h.mg(m, "diff", "--name-status"))
+}

@@ -212,3 +212,32 @@ func TestCheckoutReadsGitRepository(t *testing.T) {
 	}
 	h.fsck(g)
 }
+
+// TestCheckoutReplacesDirectoryOfEmptyDirs covers a case the random
+// generator found: a tracked directory becomes a file on the target
+// branch, and the work tree still holds empty sub-directories inside it.
+func TestCheckoutReplacesDirectoryOfEmptyDirs(t *testing.T) {
+	h := newH(t)
+	g, m := h.pair()
+	dirs := []string{g, m}
+	same(t, dirs, "x", "file\n")
+	h.both(g, m, "add", ".")
+	h.both(g, m, "commit", "-q", "-m", "x is a file")
+	h.both(g, m, "checkout", "-q", "-b", "dir")
+	for _, d := range dirs {
+		os.Remove(filepath.Join(d, "x"))
+		writeFile(t, d, "x/sub/f", "now a directory\n")
+	}
+	h.both(g, m, "add", "-A")
+	h.both(g, m, "commit", "-q", "-m", "x is a directory")
+	for _, d := range dirs {
+		os.MkdirAll(filepath.Join(d, "x", "empty", "nested"), 0o755)
+	}
+	h.both(g, m, "checkout", "-q", "main")
+	h.sameState(g, m, "directory with empty sub-directories replaced by a file")
+	// Real files inside the directory still block the switch.
+	h.both(g, m, "checkout", "-q", "dir")
+	same(t, dirs, "x/untracked", "keep me\n")
+	h.fail(g, Git, "checkout", "-q", "main")
+	h.fail(m, MG, "checkout", "-q", "main")
+}

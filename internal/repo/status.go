@@ -1,6 +1,7 @@
 package repo
 
 import (
+	"fmt"
 	"os"
 	"sort"
 	"strings"
@@ -129,7 +130,11 @@ func (r *Repo) Status(mode UntrackedMode) (*Status, error) {
 			get(e.Path).Staged = 'M'
 		}
 		// Unstaged: index versus work tree.
-		fi, err := os.Lstat(r.Abs(e.Path))
+		fi, err := r.Lstat(e.Path)
+		if IsLoop(err) {
+			fmt.Fprintf(os.Stderr, "warning: %v\n", err)
+			continue
+		}
 		if err != nil || fi.IsDir() || !(fi.Mode().IsRegular() || fi.Mode()&os.ModeSymlink != 0) {
 			if err != nil && !os.IsNotExist(err) && !isNotDir(err) {
 				return nil, err
@@ -212,6 +217,12 @@ func (r *Repo) untracked(ix *index.Index, mode UntrackedMode) ([]string, error) 
 					break
 				}
 			}
+		}
+		// Like git's index_name_is_other, a collapsed directory "d/" is not
+		// reported when "d" itself is a tracked path (a file replaced by a
+		// directory shows only as deleted).
+		if strings.HasSuffix(name, "/") && ix.Has(strings.TrimSuffix(name, "/")) {
+			continue
 		}
 		if !seen[name] {
 			seen[name] = true
