@@ -189,7 +189,13 @@ func (ig *Ignorer) IgnoredPath(p string) bool {
 // number of directories, and [...] is a character class. It follows the
 // structure of git's wildmatch.c.
 func Wildmatch(pat, text string) bool {
-	return wild(pat, 0, text) == wmMatch
+	return wild(pat, 0, text, true) == wmMatch
+}
+
+// GlobMatch matches like Wildmatch but without pathname semantics: '*',
+// '?' and classes also match '/', as for git branch --list and git tag -l.
+func GlobMatch(pat, text string) bool {
+	return wild(pat, 0, text, false) == wmMatch
 }
 
 const (
@@ -199,7 +205,7 @@ const (
 	wmAbortToStarStar
 )
 
-func wild(pat string, pi int, t string) int {
+func wild(pat string, pi int, t string, pathname bool) int {
 	for pi < len(pat) {
 		pc := pat[pi]
 		if len(t) == 0 && pc != '*' {
@@ -212,7 +218,7 @@ func wild(pat string, pi int, t string) int {
 				return wmNoMatch
 			}
 		case '?':
-			if t[0] == '/' {
+			if pathname && t[0] == '/' {
 				return wmNoMatch
 			}
 		case '*':
@@ -221,13 +227,15 @@ func wild(pat string, pi int, t string) int {
 				pi++
 			}
 			matchSlash := false
-			if pi-start >= 2 {
+			if !pathname {
+				matchSlash = true
+			} else if pi-start >= 2 {
 				before := start == 0 || pat[start-1] == '/'
 				after := pi == len(pat) || pat[pi] == '/'
 				if before && after {
 					matchSlash = true
 					// "**/" also matches zero directories.
-					if pi < len(pat) && wild(pat, pi+1, t) == wmMatch {
+					if pi < len(pat) && wild(pat, pi+1, t, pathname) == wmMatch {
 						return wmMatch
 					}
 				}
@@ -242,7 +250,7 @@ func wild(pat string, pi int, t string) int {
 				if len(t) == 0 {
 					return wmAbortAll
 				}
-				r := wild(pat, pi, t)
+				r := wild(pat, pi, t, pathname)
 				if r != wmNoMatch && (!matchSlash || r != wmAbortToStarStar) {
 					return r
 				}
@@ -260,7 +268,7 @@ func wild(pat string, pi int, t string) int {
 				}
 				break
 			}
-			if !ok || t[0] == '/' {
+			if !ok || (pathname && t[0] == '/') {
 				return wmNoMatch
 			}
 			pi += n - 1

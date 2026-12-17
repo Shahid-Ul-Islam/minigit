@@ -97,3 +97,5 @@ func printHelp(w io.Writer) {
 		fmt.Fprintf(w, "   %s\n", commands[n].usage)
 	}
 }
+
+func readAll(e *env) ([]byte, error) { return io.ReadAll(e.stdin) }

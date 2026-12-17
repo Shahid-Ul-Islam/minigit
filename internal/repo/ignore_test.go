@@ -38,6 +38,12 @@ func TestWildmatch(t *testing.T) {
 	}
 }
 
+func TestGlobMatch(t *testing.T) {
+	if !GlobMatch("n*", "nested/name") || !GlobMatch("v?", "v1") || GlobMatch("v?", "v10") {
+		t.Fatal("GlobMatch")
+	}
+}
+
 func TestIgnorePatterns(t *testing.T) {
 	ig := &Ignorer{perDir: map[string][]pattern{
 		"":    ParseIgnore([]byte("# comment\n*.log\n!keep.log\nbuild/\n/top\ndocs/*.tmp\nspace\\ \n"), ""),
