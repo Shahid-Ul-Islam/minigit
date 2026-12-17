@@ -7,6 +7,8 @@ import (
 	"os"
 	"strings"
 
+	"minigit/internal/object"
+	"minigit/internal/quote"
 	"minigit/internal/repo"
 )
 
@@ -170,5 +172,37 @@ func printCommitSummary(e *env, r *repo.Repo, res *repo.CommitResult) error {
 		where += " (root-commit)"
 	}
 	fmt.Fprintf(e.stdout, "[%s %s] %s\n", where, res.ID.Short(7), res.Subject)
+	var parentTree object.ID
+	if !res.Parent.IsZero() {
+		pc, err := r.ReadCommit(res.Parent)
+		if err != nil {
+			return err
+		}
+		parentTree = pc.Tree
+	}
+	a, err := r.TreeView(parentTree)
+	if err != nil {
+		return err
+	}
+	b, err := r.TreeView(res.Tree)
+	if err != nil {
+		return err
+	}
+	changes := repo.Changes(a, b, nil)
+	stats, err := collectStats(r, a, b, changes)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(e.stdout, summaryLine(stats))
+	for _, c := range changes {
+		switch {
+		case c.Added():
+			fmt.Fprintf(e.stdout, " create mode %06o %s\n", uint32(c.New.Mode), quote.C(c.Path))
+		case c.Deleted():
+			fmt.Fprintf(e.stdout, " delete mode %06o %s\n", uint32(c.Old.Mode), quote.C(c.Path))
+		case c.Old.Mode != c.New.Mode:
+			fmt.Fprintf(e.stdout, " mode change %06o => %06o %s\n", uint32(c.Old.Mode), uint32(c.New.Mode), quote.C(c.Path))
+		}
+	}
 	return nil
 }
